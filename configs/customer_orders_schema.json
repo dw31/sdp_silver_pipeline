@@ -1,0 +1,60 @@
+{
+  "silver_a": [
+    {
+      "name": "order_id",
+      "source_column": "ord_id",
+      "data_type": "STRING"
+    },
+    {
+      "name": "customer_id",
+      "source_column": "cust_id",
+      "data_type": "STRING"
+    },
+    {
+      "name": "order_date",
+      "source_column": "ord_dt",
+      "data_type": "DATE",
+      "format": "yyyy-MM-dd"
+    },
+    {
+      "name": "order_amount",
+      "source_column": "ord_amt",
+      "data_type": "DECIMAL(10,2)"
+    },
+    {
+      "name": "order_status",
+      "source_column": "status_cd",
+      "data_type": "STRING",
+      "format": {
+        "type": "map",
+        "mapping": {
+          "A": "Active",
+          "C": "Cancelled",
+          "P": "Pending"
+        }
+      }
+    },
+    {
+      "name": "created_timestamp",
+      "source_column": "_created_ts",
+      "data_type": "TIMESTAMP",
+      "format": "yyyy-MM-dd'T'HH:mm:ss"
+    }
+  ],
+  "silver_b": {
+    "output_columns": [
+      "order_id", "customer_id", "order_date", "order_amount",
+      "order_status", "created_timestamp", "order_year",
+      "order_quarter", "amount_bucket",
+      "_pipeline_run_id", "_processed_at"
+    ]
+  },
+  "silver_c": {
+    "output_columns": [
+      "order_id", "customer_id", "order_date", "order_amount",
+      "order_status", "created_timestamp", "order_year",
+      "order_quarter", "amount_bucket",
+      "_pipeline_run_id", "_processed_at"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+name: customer_orders_pipeline
+libraries:
+  - glob:
+      include: src/**
+catalog: main
+database: sales
+configuration:
+  spark.sql.shuffle.partitions: "auto"
+  spark.sql.adaptive.enabled: "true"
+  spark.sql.adaptive.coalescePartitions.enabled: "true"
+  spark.sql.adaptive.skewJoin.enabled: "true"
+  pipeline.config_path: "/Workspace/configs/customer_orders.yml"
+  pipeline.schema_path: "/Workspace/configs/customer_orders_schema.json"

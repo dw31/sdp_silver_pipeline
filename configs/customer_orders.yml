@@ -1,0 +1,91 @@
+pipeline:
+  name: "customer_orders_pipeline"
+  catalog: "main"
+  schema: "sales"
+  bronze_table: "raw_customer_orders"
+  schema_file: "configs/customer_orders_schema.json"
+  spark_conf:
+    spark.sql.shuffle.partitions: "auto"
+    spark.sql.adaptive.enabled: "true"
+
+silver_a:
+  table_name: "standardized_customer_orders"
+  description: "Column renaming, type casting, and format normalization"
+  cluster_by: ["customer_id", "order_date"]
+  table_properties:
+    quality: "silver"
+  persist: true
+  refresh_policy: "full"
+  expectations:
+    - name: "valid_order_id"
+      expression: "order_id IS NOT NULL"
+      action: "drop"
+    - name: "valid_amount"
+      expression: "order_amount IS NOT NULL AND order_amount >= 0"
+      action: "drop"
+    - name: "valid_status"
+      expression: "order_status IN ('Active', 'Cancelled', 'Pending')"
+      action: "warn"
+  quarantine:
+    enabled: true
+    table_name: "quarantine_customer_orders"
+
+silver_b:
+  table_name: "transformed_customer_orders"
+  description: "Business logic transformations"
+  cluster_by: ["customer_id", "order_date"]
+  table_properties:
+    quality: "silver"
+  persist: true
+  refresh_policy: "full"
+  expectations:
+    - name: "valid_order_year"
+      expression: "order_year IS NOT NULL AND order_year >= 2000"
+      action: "warn"
+    - name: "valid_bucket"
+      expression: "amount_bucket IN ('Small', 'Medium', 'Large')"
+      action: "warn"
+  transformations:
+    - type: "derive_column"
+      name: "order_year"
+      expression: "year(order_date)"
+    - type: "derive_column"
+      name: "order_quarter"
+      expression: "concat('Q', quarter(order_date))"
+    - type: "derive_column"
+      name: "amount_bucket"
+      expression: >
+        CASE
+          WHEN order_amount < 100 THEN 'Small'
+          WHEN order_amount < 1000 THEN 'Medium'
+          ELSE 'Large'
+        END
+    - type: "filter"
+      condition: "order_status != 'Cancelled'"
+    - type: "add_metadata"
+      columns:
+        - name: "_pipeline_run_id"
+          expression: "uuid()"
+        - name: "_processed_at"
+          expression: "current_timestamp()"
+
+silver_c:
+  table_name: "deduplicated_customer_orders"
+  description: "Deduplication with deterministic ordering"
+  cluster_by: ["customer_id", "order_date"]
+  table_properties:
+    quality: "silver"
+    delta.enableDeletionVectors: "true"
+    delta.enableChangeDataFeed: "true"
+  persist: true
+  refresh_policy: "full"
+  expectations:
+    - name: "no_null_keys"
+      expression: "order_id IS NOT NULL AND customer_id IS NOT NULL"
+      action: "warn"
+  deduplication:
+    key_columns: ["order_id"]
+    order_by:
+      - column: "created_timestamp"
+        direction: "DESC"
+    strategy: "keep_latest"
